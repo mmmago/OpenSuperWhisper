@@ -42,7 +42,7 @@ final class HoldStartDelayTests: XCTestCase {
     }
 
     /// A press that meets a running take acts on it at once: the delay only guards starting one.
-    func testAPressDuringATakeDoesNotWait() {
+    func testAPressDuringATakeDoesNotWait() async throws {
         let manager = ShortcutManager()
         let vm = IndicatorViewModel()
         vm.stopRecordingOverride = { .tooShort }
@@ -52,5 +52,12 @@ final class HoldStartDelayTests: XCTestCase {
 
         manager.handleKeyDown(holdOnly: true)
         XCTAssertFalse(manager.isWaitingForHoldStart)
+
+        // The press is handled in a task of its own. It has to run while the take is still there:
+        // finding none, it would open the real microphone and leave a take live for every test
+        // after this one.
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(manager.activeVm === vm, "the running take is still the one the key controls")
+        XCTAssertNil(AudioRecorder.shared.currentRecordingURL, "the press must not start a recording")
     }
 }
